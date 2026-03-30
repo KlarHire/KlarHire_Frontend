@@ -1,0 +1,164 @@
+import { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { ArrowLeft, TrendingUp, MessageSquare, Shield, Target, CheckCircle, XCircle, FileText } from 'lucide-react';
+import api from '../services/api';
+
+export default function SessionReport() {
+  const { id } = useParams();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get(`/sessions/${id}`)
+      .then(res => setData(res.data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  if (loading) return <div className="loading-spinner"><div className="spinner"></div></div>;
+  if (!data) return <div className="empty-state"><h3>Session not found</h3></div>;
+
+  const { session, score, transcripts, suggestions } = data;
+
+  const getRecBanner = (rec) => {
+    const styles = {
+      strong_hire: { bg: 'var(--success-bg)', color: 'var(--success)', border: 'var(--success)', label: '🎉 STRONG HIRE' },
+      hire: { bg: 'var(--success-bg)', color: 'var(--success)', border: 'var(--border)', label: '✅ HIRE' },
+      neutral: { bg: 'var(--warning-bg)', color: 'var(--warning)', border: 'var(--border)', label: '🤔 NEUTRAL' },
+      no_hire: { bg: 'var(--danger-bg)', color: 'var(--danger)', border: 'var(--border)', label: '❌ NO HIRE' },
+      strong_no_hire: { bg: 'var(--danger-bg)', color: 'var(--danger)', border: 'var(--danger)', label: '⛔ STRONG NO HIRE' },
+    };
+    const s = styles[rec] || styles.neutral;
+    return (
+      <div className="recommendation-banner" style={{ background: s.bg, color: s.color, border: `1px solid ${s.border}` }}>
+        <h3>{s.label}</h3>
+        {score?.recommendation_reason && <p>{score.recommendation_reason}</p>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="report-page">
+      <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 24, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+        <ArrowLeft size={16} /> Back to Dashboard
+      </Link>
+
+      <div className="report-header">
+        <h1>Interview Report</h1>
+        <div className="report-role">{session.job_role}</div>
+        {session.candidate_name && <div style={{ color: 'var(--text-muted)', marginTop: 4 }}>{session.candidate_name}</div>}
+        {session.duration_seconds > 0 && (
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 4 }}>
+            Duration: {Math.round(session.duration_seconds / 60)} minutes
+          </div>
+        )}
+      </div>
+
+      {/* Recommendation */}
+      {score?.hiring_recommendation && getRecBanner(score.hiring_recommendation)}
+
+      {/* Scores */}
+      {score && (
+        <div className="scores-grid">
+          <div className="score-card">
+            <div className="score-value">{parseFloat(score.overall_score || 0).toFixed(1)}</div>
+            <div className="score-label"><TrendingUp size={12} /> Overall</div>
+          </div>
+          <div className="score-card">
+            <div className="score-value">{parseFloat(score.technical_score || 0).toFixed(1)}</div>
+            <div className="score-label"><Target size={12} /> Technical</div>
+          </div>
+          <div className="score-card">
+            <div className="score-value">{parseFloat(score.communication_score || 0).toFixed(1)}</div>
+            <div className="score-label"><MessageSquare size={12} /> Communication</div>
+          </div>
+          <div className="score-card">
+            <div className="score-value">{parseFloat(score.confidence_score || 0).toFixed(1)}</div>
+            <div className="score-label"><Shield size={12} /> Confidence</div>
+          </div>
+          <div className="score-card">
+            <div className="score-value">{parseFloat(score.relevance_score || 0).toFixed(1)}</div>
+            <div className="score-label"><Target size={12} /> Relevance</div>
+          </div>
+        </div>
+      )}
+
+      {/* Summary */}
+      {score?.ai_summary && (
+        <div className="report-section">
+          <h2><FileText size={18} /> AI Summary</h2>
+          <div className="report-summary">{score.ai_summary}</div>
+        </div>
+      )}
+
+      {/* Strengths */}
+      {score?.strengths?.length > 0 && (
+        <div className="report-section">
+          <h2 style={{ color: 'var(--success)' }}><CheckCircle size={18} /> Strengths</h2>
+          <ul className="report-list">
+            {score.strengths.map((s, i) => (
+              <li key={i} style={{ borderLeft: '3px solid var(--success)' }}>
+                <CheckCircle size={14} style={{ color: 'var(--success)', flexShrink: 0 }} /> {s}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Weaknesses */}
+      {score?.weaknesses?.length > 0 && (
+        <div className="report-section">
+          <h2 style={{ color: 'var(--danger)' }}><XCircle size={18} /> Weaknesses</h2>
+          <ul className="report-list">
+            {score.weaknesses.map((w, i) => (
+              <li key={i} style={{ borderLeft: '3px solid var(--danger)' }}>
+                <XCircle size={14} style={{ color: 'var(--danger)', flexShrink: 0 }} /> {w}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Transcript */}
+      {transcripts?.length > 0 && (
+        <div className="report-section">
+          <h2><MessageSquare size={18} /> Full Transcript ({transcripts.length} lines)</h2>
+          <div className="card" style={{ maxHeight: 400, overflowY: 'auto' }}>
+            {transcripts.map((t, i) => (
+              <div key={i} className="transcript-line" style={{ margin: '0 0 8px 0' }}>
+                <div className="speaker">{t.speaker}</div>
+                {t.text}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* AI Suggestions Log */}
+      {suggestions?.length > 0 && (
+        <div className="report-section">
+          <h2><Target size={18} /> AI Suggestions During Session ({suggestions.length})</h2>
+          <div className="card" style={{ maxHeight: 300, overflowY: 'auto' }}>
+            {suggestions.map((s, i) => (
+              <div key={i} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: 4 }}>
+                  💡 {s.question}
+                </div>
+                {s.observation && <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{s.observation}</div>}
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                  {s.suggestion_type} • Score: {s.live_score || '—'}/10 • {s.topic || ''}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{ textAlign: 'center', marginTop: 40 }}>
+        <Link to="/" className="btn btn-primary">
+          <ArrowLeft size={16} /> Back to Dashboard
+        </Link>
+      </div>
+    </div>
+  );
+}
