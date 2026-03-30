@@ -5,7 +5,7 @@ import { Mic, MicOff, Lightbulb, Square, Clock, Brain, Zap, ChevronRight } from 
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
-const SOCKET_URL = 'https://klarhire.com';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://klarhire.com';
 
 export default function LiveSession() {
   const { id } = useParams();
