@@ -80,7 +80,7 @@ export default function LiveSession() {
     if (socketRef.current?.connected) return socketRef.current;
 
     const socket = io(`${SOCKET_URL}/live-session`, {
-      transports: ['websocket'],
+      transports: ['websocket', 'polling']
     });
 
     socket.on('connect', () => {
