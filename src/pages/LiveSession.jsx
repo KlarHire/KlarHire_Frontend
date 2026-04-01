@@ -214,6 +214,7 @@ const socket = io(`${SOCKET_URL}/live-session`, {
       });
 
       recorder.ondataavailable = (event) => {
+        console.log("Audio chunk size:", event.data.size);
         if (event.data.size > 0 && socketRef.current?.connected) {
           event.data.arrayBuffer().then(buffer => {
             socketRef.current.emit('audio-chunk', buffer);
@@ -221,7 +222,7 @@ const socket = io(`${SOCKET_URL}/live-session`, {
         }
       };
 
-      recorder.start(250); // Send chunk every 250ms
+      recorder.start(1000); // Send chunk every 1000ms
       mediaRecorderRef.current = recorder;
 
       // Handle stream ending (user stops sharing tab)
