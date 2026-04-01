@@ -388,10 +388,10 @@ export default function LiveSession() {
                 {line.text}
               </div>
             ))}
-            {partialText && (
+            {partialText && partialText.text && (
               <div className="transcript-line partial" style={{ color: 'gray', fontStyle: 'italic' }}>
-                <div className="speaker">Speaker</div>
-                {partialText}...
+                <div className="speaker">{partialText.speaker || 'Listening...'}</div>
+                {partialText.text}...
               </div>
             )}
             <div ref={transcriptEndRef} />
