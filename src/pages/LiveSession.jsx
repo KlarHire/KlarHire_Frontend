@@ -47,10 +47,10 @@ export default function LiveSession() {
           const pastFollowUp = res.data.suggestions.filter(s => s.suggestion_type === 'follow_up').pop();
           
           if (pastLive.length > 0) {
-            setSuggestions(pastLive.map(s => JSON.parse(s.raw_ai_response)).reverse());
+            setSuggestions(pastLive.map(s => typeof s.raw_ai_response === 'string' ? JSON.parse(s.raw_ai_response) : s.raw_ai_response).reverse());
           }
           if (pastFollowUp) {
-            setFollowUps(JSON.parse(pastFollowUp.raw_ai_response));
+            setFollowUps(typeof pastFollowUp.raw_ai_response === 'string' ? JSON.parse(pastFollowUp.raw_ai_response) : pastFollowUp.raw_ai_response);
           }
         }
       })
