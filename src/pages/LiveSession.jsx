@@ -105,6 +105,9 @@ export default function LiveSession() {
     socket.on('transcript-update', (data) => {
       if (data.line) {
         setTranscriptLines(prev => [...prev, data.line]);
+        // Clear the partial for that speaker once their line is finalized
+        if (data.line.speaker === 'Interviewer') setPartialInterviewer('');
+        if (data.line.speaker === 'Candidate') setPartialCandidate('');
       }
 
       if (data.partial !== undefined) {
