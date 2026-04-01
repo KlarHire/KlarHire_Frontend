@@ -201,6 +201,7 @@ export default function LiveSession() {
           mimeType: 'audio/webm;codecs=opus',
         });
         recorderInt.ondataavailable = (event) => {
+          console.log("Audio chunk size (Mic):", event.data.size);
           if (event.data.size > 0 && socketRef.current?.connected) {
             event.data.arrayBuffer().then(buffer => {
               socketRef.current.emit('audio-chunk', { role: 'interviewer', audio: buffer });
@@ -217,6 +218,7 @@ export default function LiveSession() {
           mimeType: 'audio/webm;codecs=opus',
         });
         recorderCand.ondataavailable = (event) => {
+          console.log("Audio chunk size (Tab):", event.data.size);
           if (event.data.size > 0 && socketRef.current?.connected) {
             event.data.arrayBuffer().then(buffer => {
               socketRef.current.emit('audio-chunk', { role: 'candidate', audio: buffer });
