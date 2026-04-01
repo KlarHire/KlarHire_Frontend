@@ -29,6 +29,8 @@ export default function LiveSession() {
   const mediaRecorderRef = useRef(null);
   const transcriptEndRef = useRef(null);
   const timerRef = useRef(null);
+  const partialIntTimerRef = useRef(null);
+  const partialCandTimerRef = useRef(null);
 
   // Load session data
   useEffect(() => {
@@ -106,15 +108,29 @@ export default function LiveSession() {
       if (data.line) {
         setTranscriptLines(prev => [...prev, data.line]);
         // Clear the partial for that speaker once their line is finalized
-        if (data.line.speaker === 'Interviewer') setPartialInterviewer('');
-        if (data.line.speaker === 'Candidate') setPartialCandidate('');
+        if (data.line.speaker === 'Interviewer') {
+          setPartialInterviewer('');
+          clearTimeout(partialIntTimerRef.current);
+        }
+        if (data.line.speaker === 'Candidate') {
+          setPartialCandidate('');
+          clearTimeout(partialCandTimerRef.current);
+        }
       }
 
-      if (data.partial !== undefined) {
+      if (data.partial && typeof data.partial === 'object' && data.partial.speaker) {
         if (data.partial.speaker === 'Interviewer') {
-          setPartialInterviewer(data.partial.text);
+          setPartialInterviewer(data.partial.text || '');
+          clearTimeout(partialIntTimerRef.current);
+          if (data.partial.text) {
+            partialIntTimerRef.current = setTimeout(() => setPartialInterviewer(''), 4000);
+          }
         } else if (data.partial.speaker === 'Candidate') {
-          setPartialCandidate(data.partial.text);
+          setPartialCandidate(data.partial.text || '');
+          clearTimeout(partialCandTimerRef.current);
+          if (data.partial.text) {
+            partialCandTimerRef.current = setTimeout(() => setPartialCandidate(''), 4000);
+          }
         }
       }
     });
@@ -159,9 +175,14 @@ export default function LiveSession() {
       });
       displayStream.getVideoTracks().forEach(track => track.stop());
 
-      // 2. Capture mic audio (Interviewer)
+      // 2. Capture mic audio (Interviewer) — aggressive echo cancellation
+      //    to prevent candidate's voice from speakers bleeding into mic stream
       const micStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
       });
 
       const displayAudioTracks = displayStream.getAudioTracks();
