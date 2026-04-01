@@ -102,14 +102,12 @@ const socket = io(`${SOCKET_URL}/live-session`, {
     });
 
     socket.on('transcript-update', (data) => {
-      if (data.type === 'full_replace') {
-        setTranscriptLines(data.fullTranscript || []);
-        setPartialText('');
-      } else if (data.type === 'final') {
-        setTranscriptLines(prev => [...prev, { speaker: data.speaker || 'Candidate', text: data.text, timestamp: new Date().toISOString() }]);
-        setPartialText('');
-      } else {
-        setPartialText(data.text);
+      if (data.line) {
+        setTranscriptLines(prev => [...prev, data.line]);
+      }
+
+      if (data.partial !== undefined) {
+        setPartialText(data.partial);
       }
     });
 
@@ -376,7 +374,7 @@ const socket = io(`${SOCKET_URL}/live-session`, {
               </div>
             ))}
             {partialText && (
-              <div className="transcript-line partial">
+              <div className="transcript-line partial" style={{ color: 'gray', fontStyle: 'italic' }}>
                 <div className="speaker">Speaker</div>
                 {partialText}...
               </div>
