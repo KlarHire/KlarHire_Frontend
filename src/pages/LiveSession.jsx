@@ -79,12 +79,12 @@ export default function LiveSession() {
   const connectSocket = useCallback(() => {
     if (socketRef.current?.connected) return socketRef.current;
 
-const socket = io(`${SOCKET_URL}/live-session`, {
-  transports: ['websocket','polling'],
-  reconnection: true,
-  reconnectionAttempts: 10,
-  reconnectionDelay: 2000
-});
+    const socket = io(`${SOCKET_URL}/live-session`, {
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 2000
+    });
 
     socket.on('connect', () => {
       console.log('Socket connected');
@@ -164,22 +164,9 @@ const socket = io(`${SOCKET_URL}/live-session`, {
         return;
       }
 
-      // Mix both streams using Web Audio API
-      const audioContext = new AudioContext();
-      const dest = audioContext.createMediaStreamDestination();
-
-      if (displayAudioTracks.length > 0) {
-        const displaySource = audioContext.createMediaStreamSource(new MediaStream([displayAudioTracks[0]]));
-        displaySource.connect(dest);
-      }
-      
-      if (micAudioTracks.length > 0) {
-        const micSource = audioContext.createMediaStreamSource(new MediaStream([micAudioTracks[0]]));
-        micSource.connect(dest);
-      }
-
-      const mixedStream = dest.stream;
-      mediaStreamRef.current = { displayStream, micStream, audioContext };
+      // Remove AudioContext mixing. Instead use separate recorders.
+      const mixedStream = null;
+      mediaStreamRef.current = { displayStream, micStream };
 
       // Connect socket and start session
       const socket = connectSocket();
@@ -206,22 +193,43 @@ const socket = io(`${SOCKET_URL}/live-session`, {
       };
       waitForConnection();
 
-      // Create MediaRecorder to chunk the mixed audio
-      const recorder = new MediaRecorder(mixedStream, {
-        mimeType: 'audio/webm;codecs=opus',
-      });
+      // Interviewer Recorder (micStream)
+      let recorderInt = null;
+      if (micAudioTracks.length > 0) {
+        // We only pass the audio track stream, so it cleanly captures mic.
+        recorderInt = new MediaRecorder(new MediaStream([micAudioTracks[0]]), {
+          mimeType: 'audio/webm;codecs=opus',
+        });
+        recorderInt.ondataavailable = (event) => {
+          if (event.data.size > 0 && socketRef.current?.connected) {
+            event.data.arrayBuffer().then(buffer => {
+              socketRef.current.emit('audio-chunk', { role: 'interviewer', audio: buffer });
+            });
+          }
+        };
+        recorderInt.start(2000);
+      }
 
-      recorder.ondataavailable = (event) => {
-        console.log("Audio chunk size:", event.data.size);
-        if (event.data.size > 0 && socketRef.current?.connected) {
-          event.data.arrayBuffer().then(buffer => {
-            socketRef.current.emit('audio-chunk', buffer);
-          });
-        }
+      // Candidate Recorder (displayStream)
+      let recorderCand = null;
+      if (displayAudioTracks.length > 0) {
+        recorderCand = new MediaRecorder(new MediaStream([displayAudioTracks[0]]), {
+          mimeType: 'audio/webm;codecs=opus',
+        });
+        recorderCand.ondataavailable = (event) => {
+          if (event.data.size > 0 && socketRef.current?.connected) {
+            event.data.arrayBuffer().then(buffer => {
+              socketRef.current.emit('audio-chunk', { role: 'candidate', audio: buffer });
+            });
+          }
+        };
+        recorderCand.start(2000);
+      }
+
+      mediaRecorderRef.current = {
+        recorderInt,
+        recorderCand
       };
-
-      recorder.start(1000); // Send chunk every 1000ms
-      mediaRecorderRef.current = recorder;
 
       // Handle stream ending (user stops sharing tab)
       if (displayAudioTracks.length > 0) {
@@ -249,8 +257,13 @@ const socket = io(`${SOCKET_URL}/live-session`, {
   };
 
   const stopCapture = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
+    if (mediaRecorderRef.current) {
+      if (mediaRecorderRef.current.recorderInt && mediaRecorderRef.current.recorderInt.state !== 'inactive') {
+        mediaRecorderRef.current.recorderInt.stop();
+      }
+      if (mediaRecorderRef.current.recorderCand && mediaRecorderRef.current.recorderCand.state !== 'inactive') {
+        mediaRecorderRef.current.recorderCand.stop();
+      }
     }
     if (mediaStreamRef.current) {
       if (mediaStreamRef.current.displayStream) {
