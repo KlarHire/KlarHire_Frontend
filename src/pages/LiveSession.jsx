@@ -29,6 +29,8 @@ export default function LiveSession() {
   const mediaRecorderRef = useRef(null);
   const transcriptEndRef = useRef(null);
   const timerRef = useRef(null);
+  const partialIntTimerRef = useRef(null);
+  const partialCandTimerRef = useRef(null);
 
   // Load session data
   useEffect(() => {
@@ -113,8 +115,13 @@ export default function LiveSession() {
       if (data.partial !== undefined) {
         if (data.partial.speaker === 'Interviewer') {
           setPartialInterviewer(data.partial.text);
+          // Auto-clear after 6s of silence
+          clearTimeout(partialIntTimerRef.current);
+          partialIntTimerRef.current = setTimeout(() => setPartialInterviewer(''), 4000);
         } else if (data.partial.speaker === 'Candidate') {
           setPartialCandidate(data.partial.text);
+          clearTimeout(partialCandTimerRef.current);
+          partialCandTimerRef.current = setTimeout(() => setPartialCandidate(''), 4000);
         }
       }
     });
