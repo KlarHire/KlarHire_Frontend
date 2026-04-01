@@ -79,9 +79,12 @@ export default function LiveSession() {
   const connectSocket = useCallback(() => {
     if (socketRef.current?.connected) return socketRef.current;
 
-    const socket = io(`${SOCKET_URL}/live-session`, {
-      transports: ['websocket', 'polling']
-    });
+const socket = io(`${SOCKET_URL}/live-session`, {
+  transports: ['websocket','polling'],
+  reconnection: true,
+  reconnectionAttempts: 10,
+  reconnectionDelay: 2000
+});
 
     socket.on('connect', () => {
       console.log('Socket connected');
