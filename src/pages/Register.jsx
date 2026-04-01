@@ -5,7 +5,7 @@ import api from '../services/api';
 import toast from 'react-hot-toast';
 
 export default function Register() {
-  const [form, setForm] = useState({ full_name: '', email: '', password: '', company: '' });
+  const [form, setForm] = useState({ full_name: '', email: '', password: '', company: '', secret_key: '' });
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -80,6 +80,18 @@ export default function Register() {
               placeholder="Your company"
               value={form.company}
               onChange={handleChange}
+            />
+          </div>
+          <div className="form-group">
+            <label>Secret Key</label>
+            <input
+              type="text"
+              name="secret_key"
+              className="form-control"
+              placeholder="Enter registration secret key"
+              value={form.secret_key}
+              onChange={handleChange}
+              required
             />
           </div>
           <button type="submit" className="btn btn-primary" disabled={loading}>
