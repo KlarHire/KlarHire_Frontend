@@ -112,16 +112,19 @@ export default function LiveSession() {
         if (data.line.speaker === 'Candidate') setPartialCandidate('');
       }
 
-      if (data.partial !== undefined) {
+      if (data.partial && typeof data.partial === 'object' && data.partial.speaker) {
         if (data.partial.speaker === 'Interviewer') {
-          setPartialInterviewer(data.partial.text);
-          // Auto-clear after 6s of silence
+          setPartialInterviewer(data.partial.text || '');
           clearTimeout(partialIntTimerRef.current);
-          partialIntTimerRef.current = setTimeout(() => setPartialInterviewer(''), 4000);
+          if (data.partial.text) {
+            partialIntTimerRef.current = setTimeout(() => setPartialInterviewer(''), 4000);
+          }
         } else if (data.partial.speaker === 'Candidate') {
-          setPartialCandidate(data.partial.text);
+          setPartialCandidate(data.partial.text || '');
           clearTimeout(partialCandTimerRef.current);
-          partialCandTimerRef.current = setTimeout(() => setPartialCandidate(''), 4000);
+          if (data.partial.text) {
+            partialCandTimerRef.current = setTimeout(() => setPartialCandidate(''), 4000);
+          }
         }
       }
     });
