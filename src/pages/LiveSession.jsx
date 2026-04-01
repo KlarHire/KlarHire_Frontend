@@ -14,7 +14,8 @@ export default function LiveSession() {
   const [session, setSession] = useState(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [transcriptLines, setTranscriptLines] = useState([]);
-  const [partialText, setPartialText] = useState('');
+  const [partialInterviewer, setPartialInterviewer] = useState('');
+  const [partialCandidate, setPartialCandidate] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [followUps, setFollowUps] = useState(null);
   const [isThinking, setIsThinking] = useState(false);
@@ -63,7 +64,7 @@ export default function LiveSession() {
   // Auto-scroll transcript
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [transcriptLines, partialText]);
+  }, [transcriptLines, partialInterviewer, partialCandidate]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -107,7 +108,11 @@ export default function LiveSession() {
       }
 
       if (data.partial !== undefined) {
-        setPartialText(data.partial);
+        if (data.partial.speaker === 'Interviewer') {
+          setPartialInterviewer(data.partial.text);
+        } else if (data.partial.speaker === 'Candidate') {
+          setPartialCandidate(data.partial.text);
+        }
       }
     });
 
@@ -375,7 +380,7 @@ export default function LiveSession() {
             <span style={{ marginLeft: 'auto', fontSize: '0.75rem' }}>{transcriptLines.length} lines</span>
           </div>
           <div className="live-transcript-content">
-            {transcriptLines.length === 0 && !partialText && (
+            {transcriptLines.length === 0 && !partialInterviewer && !partialCandidate && (
               <div className="empty-state" style={{ padding: 40 }}>
                 <div className="empty-icon">🎙️</div>
                 <h3>{isCapturing ? 'Listening...' : 'Ready to listen'}</h3>
@@ -388,10 +393,16 @@ export default function LiveSession() {
                 {line.text}
               </div>
             ))}
-            {partialText && partialText.text && (
+            {partialInterviewer && (
               <div className="transcript-line partial" style={{ color: 'gray', fontStyle: 'italic' }}>
-                <div className="speaker">{partialText.speaker || 'Listening...'}</div>
-                {partialText.text}...
+                <div className="speaker">Interviewer</div>
+                {partialInterviewer}...
+              </div>
+            )}
+            {partialCandidate && (
+              <div className="transcript-line partial" style={{ color: 'gray', fontStyle: 'italic' }}>
+                <div className="speaker">Candidate</div>
+                {partialCandidate}...
               </div>
             )}
             <div ref={transcriptEndRef} />
