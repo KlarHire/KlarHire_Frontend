@@ -16,8 +16,6 @@ export default function LiveSession() {
   const [transcriptLines, setTranscriptLines] = useState([]);
   const [partialInterviewer, setPartialInterviewer] = useState('');
   const [partialCandidate, setPartialCandidate] = useState('');
-  const [settledInterviewer, setSettledInterviewer] = useState(false);
-  const [settledCandidate, setSettledCandidate] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const [followUps, setFollowUps] = useState(null);
   const [isThinking, setIsThinking] = useState(false);
@@ -31,8 +29,6 @@ export default function LiveSession() {
   const mediaRecorderRef = useRef(null);
   const transcriptEndRef = useRef(null);
   const timerRef = useRef(null);
-  const settleTimerInt = useRef(null);
-  const settleTimerCand = useRef(null);
 
   // Load session data
   useEffect(() => {
@@ -112,30 +108,10 @@ export default function LiveSession() {
       }
 
       if (data.partial !== undefined) {
-        if (data.partial.speaker === 'Interviewer' && data.partial.text) {
+        if (data.partial.speaker === 'Interviewer') {
           setPartialInterviewer(data.partial.text);
-          setSettledInterviewer(false);
-          // Reset settle timer
-          clearTimeout(settleTimerInt.current);
-          settleTimerInt.current = setTimeout(() => {
-            setSettledInterviewer(true);         // turn black
-            setTimeout(() => {
-              setPartialInterviewer('');          // then remove
-              setSettledInterviewer(false);
-            }, 1000);
-          }, 3000);
-        } else if (data.partial.speaker === 'Candidate' && data.partial.text) {
+        } else if (data.partial.speaker === 'Candidate') {
           setPartialCandidate(data.partial.text);
-          setSettledCandidate(false);
-          // Reset settle timer
-          clearTimeout(settleTimerCand.current);
-          settleTimerCand.current = setTimeout(() => {
-            setSettledCandidate(true);           // turn black
-            setTimeout(() => {
-              setPartialCandidate('');            // then remove
-              setSettledCandidate(false);
-            }, 1000);
-          }, 3000);
         }
       }
     });
@@ -418,29 +394,15 @@ export default function LiveSession() {
               </div>
             ))}
             {partialInterviewer && (
-              <div
-                className="transcript-line partial"
-                style={{
-                  color: settledInterviewer ? 'inherit' : 'gray',
-                  fontStyle: settledInterviewer ? 'normal' : 'italic',
-                  transition: 'color 0.4s ease, font-style 0.4s ease'
-                }}
-              >
+              <div className="transcript-line partial" style={{ color: 'gray', fontStyle: 'italic' }}>
                 <div className="speaker">Interviewer</div>
-                {partialInterviewer}{settledInterviewer ? '' : '...'}
+                {partialInterviewer}...
               </div>
             )}
             {partialCandidate && (
-              <div
-                className="transcript-line partial"
-                style={{
-                  color: settledCandidate ? 'inherit' : 'gray',
-                  fontStyle: settledCandidate ? 'normal' : 'italic',
-                  transition: 'color 0.4s ease, font-style 0.4s ease'
-                }}
-              >
+              <div className="transcript-line partial" style={{ color: 'gray', fontStyle: 'italic' }}>
                 <div className="speaker">Candidate</div>
-                {partialCandidate}{settledCandidate ? '' : '...'}
+                {partialCandidate}...
               </div>
             )}
             <div ref={transcriptEndRef} />
