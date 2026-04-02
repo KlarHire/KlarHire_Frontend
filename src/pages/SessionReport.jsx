@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, MessageSquare, Shield, Target, CheckCircle, XCircle, FileText } from 'lucide-react';
+import { ArrowLeft, TrendingUp, MessageSquare, Shield, Target, CheckCircle, XCircle, FileText, Download } from 'lucide-react';
 import api from '../services/api';
 
 export default function SessionReport() {
@@ -44,14 +44,21 @@ export default function SessionReport() {
       </Link>
 
       <div className="report-header">
-        <h1>Interview Report</h1>
-        <div className="report-role">{session.job_role}</div>
-        {session.candidate_name && <div style={{ color: 'var(--text-muted)', marginTop: 4 }}>{session.candidate_name}</div>}
-        {session.duration_seconds > 0 && (
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 4 }}>
-            Duration: {Math.round(session.duration_seconds / 60)} minutes
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div>
+            <h1>Interview Report</h1>
+            <div className="report-role">{session.job_role}</div>
+            {session.candidate_name && <div style={{ color: 'var(--text-muted)', marginTop: 4 }}>{session.candidate_name}</div>}
+            {session.duration_seconds > 0 && (
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 4 }}>
+                Duration: {Math.round(session.duration_seconds / 60)} minutes
+              </div>
+            )}
           </div>
-        )}
+          <button className="btn btn-secondary" onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Download size={16} /> Download PDF
+          </button>
+        </div>
       </div>
 
       {/* Recommendation */}
