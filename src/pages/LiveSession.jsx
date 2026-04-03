@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { Mic, MicOff, Lightbulb, Square, Clock, Brain, Zap, ChevronRight } from 'lucide-react';
+import { Mic, MicOff, Lightbulb, Square, Clock, Brain, Zap, ChevronRight, CheckCircle } from 'lucide-react';
 import api from '../services/api';
+import log from '../utils/logger';
 import toast from 'react-hot-toast';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://klarhire.com';
@@ -32,17 +33,30 @@ export default function LiveSession() {
   const partialIntTimerRef = useRef(null);
   const partialCandTimerRef = useRef(null);
 
+  // ── Track audio chunk counts for logging ──────────────────────
+  const audioChunkCountRef = useRef({ interviewer: 0, candidate: 0 });
+
   // Load session data
   useEffect(() => {
+    log.info('UI', `Loading session data for id=${id}`);
     api.get(`/sessions/${id}`)
       .then(res => {
         setSession(res.data.session);
+        log.info('UI', 'Session data loaded', {
+          sessionId: id,
+          jobRole: res.data.session?.job_role,
+          status: res.data.session?.status,
+          candidateName: res.data.session?.candidate_name || 'none',
+        });
         if (res.data.transcripts && res.data.transcripts.length > 0) {
           setTranscriptLines(res.data.transcripts.map(t => ({
             speaker: t.speaker,
             text: t.text,
             timestamp: t.created_at
           })));
+          log.info('UI', 'Restored previous transcripts', {
+            count: res.data.transcripts.length,
+          });
         }
         if (res.data.suggestions && res.data.suggestions.length > 0) {
           const pastLive = res.data.suggestions.filter(s => s.suggestion_type === 'live');
@@ -54,10 +68,14 @@ export default function LiveSession() {
           if (pastFollowUp) {
             setFollowUps(typeof pastFollowUp.raw_ai_response === 'string' ? JSON.parse(pastFollowUp.raw_ai_response) : pastFollowUp.raw_ai_response);
           }
+          log.info('UI', 'Restored previous suggestions', {
+            liveCount: pastLive.length,
+            hasFollowUp: !!pastFollowUp,
+          });
         }
       })
       .catch((err) => {
-        console.error(err);
+        log.error('UI', 'Failed to load session', { sessionId: id, error: err.message });
         toast.error('Session not found');
         navigate('/');
       });
@@ -71,16 +89,28 @@ export default function LiveSession() {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      log.info('UI', 'LiveSession component unmounting — cleaning up');
       stopCapture();
       if (socketRef.current) {
         socketRef.current.disconnect();
+        log.ws('EVENT', 'disconnect (unmount cleanup)');
       }
       clearInterval(timerRef.current);
     };
   }, []);
 
   const connectSocket = useCallback(() => {
-    if (socketRef.current?.connected) return socketRef.current;
+    if (socketRef.current?.connected) {
+      log.debug('SOCKET', 'connectSocket called but already connected', { socketId: socketRef.current.id });
+      return socketRef.current;
+    }
+
+    log.info('SOCKET', 'Initiating WebSocket connection', {
+      url: `${SOCKET_URL}/live-session`,
+      transports: 'websocket,polling',
+    });
+
+    const connectStartMs = Date.now();
 
     const socket = io(`${SOCKET_URL}/live-session`, {
       transports: ['websocket', 'polling'],
@@ -89,25 +119,75 @@ export default function LiveSession() {
       reconnectionDelay: 2000
     });
 
+    // ── Connection lifecycle logging ─────────────────────────────
     socket.on('connect', () => {
-      console.log('Socket connected');
+      const connectDurationMs = Date.now() - connectStartMs;
+      log.ws('EVENT', 'connect', {
+        socketId: socket.id,
+        transport: socket.io?.engine?.transport?.name || 'unknown',
+        connectDurationMs,
+      });
       setConnected(true);
     });
 
-    socket.on('disconnect', () => {
-      console.log('Socket disconnected');
+    socket.on('disconnect', (reason) => {
+      log.ws('EVENT', 'disconnect', {
+        socketId: socket.id,
+        reason,
+      });
       setConnected(false);
     });
 
+    socket.on('connect_error', (err) => {
+      log.error('SOCKET', 'connect_error', {
+        message: err.message,
+        type: err.type,
+        description: err.description?.message || err.description || 'none',
+      });
+    });
+
+    socket.on('reconnect_attempt', (attemptNumber) => {
+      log.ws('EVENT', 'reconnect_attempt', { attempt: attemptNumber });
+    });
+
+    socket.on('reconnect', (attemptNumber) => {
+      log.ws('EVENT', 'reconnect_success', {
+        socketId: socket.id,
+        attempt: attemptNumber,
+        transport: socket.io?.engine?.transport?.name || 'unknown',
+      });
+    });
+
+    socket.on('reconnect_error', (err) => {
+      log.error('SOCKET', 'reconnect_error', { error: err.message });
+    });
+
+    socket.on('reconnect_failed', () => {
+      log.error('SOCKET', 'reconnect_failed — all attempts exhausted');
+    });
+
+    // ── Transport upgrade tracking ──────────────────────────────
+    socket.io?.engine?.on('upgrade', (transport) => {
+      log.ws('EVENT', 'transport_upgrade', {
+        newTransport: transport.name,
+        socketId: socket.id,
+      });
+    });
+
+    // ── Application event logging ───────────────────────────────
     socket.on('session-started', (data) => {
-      console.log('Session started:', data.message);
+      log.ws('RECV', 'session-started', { message: data.message });
       toast.success('AI is listening...');
     });
 
     socket.on('transcript-update', (data) => {
       if (data.line) {
+        log.ws('RECV', 'transcript-update (line)', {
+          speaker: data.line.speaker,
+          textLength: data.line.text?.length || 0,
+          preview: data.line.text?.substring(0, 60) || '',
+        });
         setTranscriptLines(prev => [...prev, data.line]);
-        // Clear the partial for that speaker once their line is finalized
         if (data.line.speaker === 'Interviewer') {
           setPartialInterviewer('');
           clearTimeout(partialIntTimerRef.current);
@@ -119,6 +199,12 @@ export default function LiveSession() {
       }
 
       if (data.partial && typeof data.partial === 'object' && data.partial.speaker) {
+        if (data.partial.text) {
+          log.debug('SOCKET', 'transcript-update (partial)', {
+            speaker: data.partial.speaker,
+            textLength: data.partial.text?.length || 0,
+          });
+        }
         if (data.partial.speaker === 'Interviewer') {
           setPartialInterviewer(data.partial.text || '');
           clearTimeout(partialIntTimerRef.current);
@@ -136,11 +222,21 @@ export default function LiveSession() {
     });
 
     socket.on('ai-thinking', () => {
+      log.ws('RECV', 'ai-thinking');
       setIsThinking(true);
     });
 
     socket.on('ai-suggestion', (data) => {
       setIsThinking(false);
+      log.ws('RECV', 'ai-suggestion', {
+        type: data.type,
+        hasEasyQ: !!data.easy_question,
+        hasHardQ: !!data.hard_question,
+        easyCount: data.easy_questions?.length || 0,
+        hardCount: data.hard_questions?.length || 0,
+        score: data.live_score || data.score || 'n/a',
+        linesUsed: data.transcriptLinesUsed,
+      });
       if (data.type === 'follow_up') {
         setFollowUps(data);
       } else {
@@ -150,16 +246,19 @@ export default function LiveSession() {
 
     socket.on('ai-suggestion-error', (data) => {
       setIsThinking(false);
-      console.error('AI error:', data.message);
+      log.error('SOCKET', 'ai-suggestion-error received', { message: data.message });
     });
 
     socket.on('stt-error', (data) => {
-      console.error('STT error:', data.message);
+      log.error('SOCKET', 'stt-error received', { message: data.message });
       toast.error('Speech recognition error: ' + data.message);
     });
 
     socket.on('session-ended', (data) => {
-      console.log('Session ended:', data);
+      log.ws('RECV', 'session-ended', {
+        totalLines: data.totalLines,
+        durationSeconds: data.durationSeconds,
+      });
     });
 
     socketRef.current = socket;
@@ -167,16 +266,21 @@ export default function LiveSession() {
   }, []);
 
   const startCapture = async () => {
+    log.info('CAPTURE', '🎬 Starting audio capture flow');
     try {
       // 1. Capture tab audio (Candidate)
+      log.info('CAPTURE', 'Requesting display media (tab audio)...');
       const displayStream = await navigator.mediaDevices.getDisplayMedia({
         audio: true,
-        video: true, // Required by some browsers, we'll discard the video track
+        video: true,
       });
       displayStream.getVideoTracks().forEach(track => track.stop());
+      log.info('CAPTURE', 'Display media acquired', {
+        audioTracks: displayStream.getAudioTracks().length,
+      });
 
-      // 2. Capture mic audio (Interviewer) — aggressive echo cancellation
-      //    to prevent candidate's voice from speakers bleeding into mic stream
+      // 2. Capture mic audio (Interviewer)
+      log.info('CAPTURE', 'Requesting microphone access...');
       const micStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -184,59 +288,88 @@ export default function LiveSession() {
           autoGainControl: true,
         },
       });
+      log.info('CAPTURE', 'Microphone acquired', {
+        audioTracks: micStream.getAudioTracks().length,
+        label: micStream.getAudioTracks()[0]?.label || 'unknown',
+      });
 
       const displayAudioTracks = displayStream.getAudioTracks();
       const micAudioTracks = micStream.getAudioTracks();
 
       if (displayAudioTracks.length === 0 && micAudioTracks.length === 0) {
+        log.error('CAPTURE', 'No audio tracks acquired from either source');
         toast.error('No audio captured.');
         return;
       }
 
-      // Remove AudioContext mixing. Instead use separate recorders.
+      log.info('CAPTURE', 'Audio tracks summary', {
+        micTracks: micAudioTracks.length,
+        tabTracks: displayAudioTracks.length,
+      });
+
       const mixedStream = null;
       mediaStreamRef.current = { displayStream, micStream };
 
       // Connect socket and start session
       const socket = connectSocket();
       
-      // Wait for connection then start
-      const waitForConnection = () => {
-        if (socket.connected) {
-          socket.emit('start-session', {
-            sessionId: id,
-            jobRole: session.job_role,
-            resumeText: session.resume_text || '',
-            candidateName: session.candidate_name || 'Candidate',
-          });
-        } else {
-          socket.once('connect', () => {
-            socket.emit('start-session', {
-              sessionId: id,
-              jobRole: session.job_role,
-              resumeText: session.resume_text || '',
-              candidateName: session.candidate_name || 'Candidate',
-            });
-          });
-        }
+      const emitStartSession = () => {
+        const payload = {
+          sessionId: id,
+          jobRole: session.job_role,
+          resumeText: session.resume_text || '',
+          candidateName: session.candidate_name || 'Candidate',
+        };
+        log.ws('EMIT', 'start-session', {
+          sessionId: id,
+          jobRole: session.job_role,
+          candidateName: session.candidate_name || 'Candidate',
+          resumeLength: (session.resume_text || '').length,
+        });
+        socket.emit('start-session', payload);
       };
-      waitForConnection();
+
+      if (socket.connected) {
+        emitStartSession();
+      } else {
+        log.info('SOCKET', 'Waiting for socket connection before emitting start-session...');
+        socket.once('connect', () => {
+          emitStartSession();
+        });
+      }
+
+      // Reset audio chunk counts
+      audioChunkCountRef.current = { interviewer: 0, candidate: 0 };
 
       // Interviewer Recorder (micStream)
       let recorderInt = null;
       if (micAudioTracks.length > 0) {
-        // We only pass the audio track stream, so it cleanly captures mic.
         recorderInt = new MediaRecorder(new MediaStream([micAudioTracks[0]]), {
           mimeType: 'audio/webm;codecs=opus',
         });
         recorderInt.ondataavailable = (event) => {
-          console.log("Audio chunk size (Mic):", event.data.size);
+          audioChunkCountRef.current.interviewer++;
+          const chunkNum = audioChunkCountRef.current.interviewer;
+          // Log every 5th chunk to reduce noise
+          if (chunkNum <= 3 || chunkNum % 5 === 0) {
+            log.ws('EMIT', 'audio-chunk', {
+              role: 'interviewer',
+              chunkNum,
+              bytes: event.data.size,
+              socketConnected: !!socketRef.current?.connected,
+            });
+          }
           if (event.data.size > 0 && socketRef.current?.connected) {
             event.data.arrayBuffer().then(buffer => {
               socketRef.current.emit('audio-chunk', { role: 'interviewer', audio: buffer });
             });
           }
         };
+        recorderInt.onerror = (err) => {
+          log.error('CAPTURE', 'MediaRecorder error (interviewer)', { error: err.error?.message || String(err) });
+        };
+        recorderInt.onstart = () => log.info('CAPTURE', 'MediaRecorder started (interviewer)', { timeslice: '2000ms' });
+        recorderInt.onstop = () => log.info('CAPTURE', 'MediaRecorder stopped (interviewer)', { totalChunks: audioChunkCountRef.current.interviewer });
         recorderInt.start(2000);
       }
 
@@ -247,13 +380,27 @@ export default function LiveSession() {
           mimeType: 'audio/webm;codecs=opus',
         });
         recorderCand.ondataavailable = (event) => {
-          console.log("Audio chunk size (Tab):", event.data.size);
+          audioChunkCountRef.current.candidate++;
+          const chunkNum = audioChunkCountRef.current.candidate;
+          if (chunkNum <= 3 || chunkNum % 5 === 0) {
+            log.ws('EMIT', 'audio-chunk', {
+              role: 'candidate',
+              chunkNum,
+              bytes: event.data.size,
+              socketConnected: !!socketRef.current?.connected,
+            });
+          }
           if (event.data.size > 0 && socketRef.current?.connected) {
             event.data.arrayBuffer().then(buffer => {
               socketRef.current.emit('audio-chunk', { role: 'candidate', audio: buffer });
             });
           }
         };
+        recorderCand.onerror = (err) => {
+          log.error('CAPTURE', 'MediaRecorder error (candidate)', { error: err.error?.message || String(err) });
+        };
+        recorderCand.onstart = () => log.info('CAPTURE', 'MediaRecorder started (candidate)', { timeslice: '2000ms' });
+        recorderCand.onstop = () => log.info('CAPTURE', 'MediaRecorder stopped (candidate)', { totalChunks: audioChunkCountRef.current.candidate });
         recorderCand.start(2000);
       }
 
@@ -265,12 +412,17 @@ export default function LiveSession() {
       // Handle stream ending (user stops sharing tab)
       if (displayAudioTracks.length > 0) {
         displayAudioTracks[0].onended = () => {
+          log.warn('CAPTURE', 'Display audio track ended (user stopped sharing tab)');
           stopCapture();
           toast('Tab sharing ended', { icon: '⏹️' });
         };
       }
 
       setIsCapturing(true);
+      log.info('CAPTURE', '✅ Audio capture started successfully', {
+        hasMic: !!recorderInt,
+        hasTab: !!recorderCand,
+      });
 
       // Start timer
       timerRef.current = setInterval(() => {
@@ -278,7 +430,11 @@ export default function LiveSession() {
       }, 1000);
 
     } catch (err) {
-      console.error('Capture error:', err);
+      log.error('CAPTURE', 'Failed to start audio capture', {
+        name: err.name,
+        message: err.message,
+        stack: err.stack?.split('\n')[1]?.trim() || 'none',
+      });
       if (err.name === 'NotAllowedError') {
         toast.error('Screen sharing was denied.');
       } else {
@@ -288,27 +444,40 @@ export default function LiveSession() {
   };
 
   const stopCapture = () => {
+    log.info('CAPTURE', '⏹️ Stopping audio capture', {
+      totalChunks: { ...audioChunkCountRef.current },
+      elapsedSeconds,
+    });
+
     if (mediaRecorderRef.current) {
       if (mediaRecorderRef.current.recorderInt && mediaRecorderRef.current.recorderInt.state !== 'inactive') {
+        log.info('CAPTURE', 'Stopping interviewer recorder', { state: mediaRecorderRef.current.recorderInt.state });
         mediaRecorderRef.current.recorderInt.stop();
       }
       if (mediaRecorderRef.current.recorderCand && mediaRecorderRef.current.recorderCand.state !== 'inactive') {
+        log.info('CAPTURE', 'Stopping candidate recorder', { state: mediaRecorderRef.current.recorderCand.state });
         mediaRecorderRef.current.recorderCand.stop();
       }
     }
     if (mediaStreamRef.current) {
       if (mediaStreamRef.current.displayStream) {
+        const trackCount = mediaStreamRef.current.displayStream.getTracks().length;
         mediaStreamRef.current.displayStream.getTracks().forEach(t => t.stop());
+        log.info('CAPTURE', 'Display stream tracks stopped', { trackCount });
       }
       if (mediaStreamRef.current.micStream) {
+        const trackCount = mediaStreamRef.current.micStream.getTracks().length;
         mediaStreamRef.current.micStream.getTracks().forEach(t => t.stop());
+        log.info('CAPTURE', 'Mic stream tracks stopped', { trackCount });
       }
       if (mediaStreamRef.current.audioContext) {
         mediaStreamRef.current.audioContext.close();
+        log.info('CAPTURE', 'AudioContext closed');
       }
       mediaStreamRef.current = null;
     }
     if (socketRef.current) {
+      log.ws('EMIT', 'stop-session', { socketId: socketRef.current.id });
       socketRef.current.emit('stop-session');
     }
     setIsCapturing(false);
@@ -316,36 +485,47 @@ export default function LiveSession() {
   };
 
   const handlePauseSession = () => {
+    log.info('UI', 'Pause session button clicked');
     setShowPauseConfirm(true);
   };
 
   const confirmPauseSession = () => {
+    log.info('UI', 'Pause session confirmed');
     setShowPauseConfirm(false);
     stopCapture();
   };
 
   const handleEndSession = () => {
+    log.info('UI', 'End session button clicked');
     setShowConfirm(true);
   };
 
   const confirmEndSession = async () => {
+    log.info('UI', '🔚 End session confirmed — starting shutdown sequence', { sessionId: id });
     setShowConfirm(false);
     toast.loading('Ending session and processing final transcript...', { id: 'report' });
 
     // 1. Stop capture — triggers final STT flush on the backend
     stopCapture();
 
-    // 2. Wait for backend 'session-ended' event (means STT flush + DB writes are done)
-    //    Fall back to 10 seconds if no event arrives
+    // 2. Wait for backend 'session-ended' event
+    log.info('UI', 'Waiting for backend session-ended event (timeout: 10s)...');
+    const waitStartMs = Date.now();
     await new Promise((resolve) => {
-      const timeout = setTimeout(resolve, 10000);
+      const timeout = setTimeout(() => {
+        log.warn('UI', 'session-ended wait timed out after 10s');
+        resolve();
+      }, 10000);
       const socket = socketRef.current;
       if (socket?.connected) {
         socket.once('session-ended', () => {
+          const waitMs = Date.now() - waitStartMs;
+          log.info('UI', 'session-ended received from backend', { waitMs });
           clearTimeout(timeout);
           resolve();
         });
       } else {
+        log.warn('UI', 'Socket not connected — falling back to 3s delay');
         clearTimeout(timeout);
         setTimeout(resolve, 3000);
       }
@@ -353,13 +533,23 @@ export default function LiveSession() {
 
     toast.loading('Generating final AI report... This may take a minute.', { id: 'report' });
 
-    // 3. Now call the report API — transcripts should be committed to DB
+    // 3. Call the report API
+    log.info('UI', 'Requesting report generation via API', { sessionId: id });
+    const reportStartMs = Date.now();
     try {
       await api.post(`/sessions/${id}/report`);
+      const reportDurationMs = Date.now() - reportStartMs;
+      log.info('UI', '✅ Report generated successfully', { sessionId: id, durationMs: reportDurationMs });
       toast.success('Report generated!', { id: 'report' });
       navigate(`/session/${id}/report`);
     } catch (err) {
-      console.error('Report error:', err);
+      const reportDurationMs = Date.now() - reportStartMs;
+      log.error('UI', 'Report generation failed', {
+        sessionId: id,
+        durationMs: reportDurationMs,
+        status: err.response?.status,
+        message: err.response?.data?.message || err.message,
+      });
       const msg = err.response?.data?.message || 'Failed to generate report.';
       toast.error(msg + ' You can retry from the dashboard.', { id: 'report' });
       navigate('/');
@@ -368,7 +558,10 @@ export default function LiveSession() {
 
   const requestSuggestion = () => {
     if (socketRef.current?.connected) {
+      log.ws('EMIT', 'request-suggestion', { socketId: socketRef.current.id });
       socketRef.current.emit('request-suggestion');
+    } else {
+      log.warn('SOCKET', 'Cannot emit request-suggestion — socket not connected');
     }
   };
 
