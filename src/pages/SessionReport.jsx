@@ -37,6 +37,21 @@ export default function SessionReport() {
     );
   };
 
+  const handlePrintPDF = () => {
+    const originalTitle = document.title;
+      const dateStr = new Date().toISOString().split('T')[0];
+      const safeName = (session.candidate_name || 'Candidate').replace(/[^a-zA-Z0-9]/g, '_');
+      const safeRole = (session.job_role || 'Role').replace(/[^a-zA-Z0-9]/g, '_');
+      
+      document.title = `KlarHire_Report_${safeName}_${safeRole}_${dateStr}`;
+      window.print();
+      
+      // Give the browser dialogue a moment to catch the title before reverting
+      setTimeout(() => {
+        document.title = originalTitle;
+      }, 100);
+    };
+
   return (
     <div className="report-page">
       <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 24, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
@@ -55,7 +70,7 @@ export default function SessionReport() {
               </div>
             )}
           </div>
-          <button className="btn btn-secondary" onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button className="btn btn-secondary" onClick={handlePrintPDF} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Download size={16} /> Download PDF
           </button>
         </div>
