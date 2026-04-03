@@ -993,3 +993,37 @@ textarea.form-control {
   justify-content: flex-end;
   gap: 12px;
 }
+
+/* --- Print Styles -------------------------------------------- */
+@media print {
+  body {
+    background: white;
+    color: black;
+  }
+  .navbar, .btn:not(.print-btn-override) {
+    display: none !important;
+  }
+  .report-page {
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .card, .report-section .card {
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .transcript-line {
+    page-break-inside: avoid;
+  }
+  .report-summary, .report-list, .ai-suggestion-card, .follow-up-item {
+    page-break-inside: avoid;
+  }
+  .report-section {
+    page-break-before: auto;
+  }
+  a[href^="/"] {
+    display: none !important;
+  }
+}

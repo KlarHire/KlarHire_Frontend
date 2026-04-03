@@ -126,6 +126,31 @@ export default function SessionReport() {
         </div>
       )}
 
+      {/* Context (JD and Resume) */}
+      {(session.job_role || session.resume_text) && (
+        <div className="report-section">
+          <h2><FileText size={18} /> Interview Context</h2>
+          <div className="card" style={{ maxHeight: 300, overflowY: 'auto' }}>
+            {session.job_role && (
+              <div style={{ marginBottom: session.resume_text ? 20 : 0 }}>
+                <h4 style={{ marginBottom: 8, fontSize: '1rem', color: 'var(--accent-primary)' }}>Job Description / Title</h4>
+                <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                  {session.job_role}
+                </div>
+              </div>
+            )}
+            {session.resume_text && (
+              <div>
+                <h4 style={{ marginBottom: 8, fontSize: '1rem', color: 'var(--accent-primary)' }}>Candidate Resume</h4>
+                <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.9rem', color: 'var(--text-secondary)', fontFamily: 'monospace', background: 'var(--bg-secondary)', padding: 12, borderRadius: 4 }}>
+                  {session.resume_text}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Transcript */}
       {transcripts?.length > 0 && (
         <div className="report-section">
