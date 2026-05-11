@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, MessageSquare, Shield, Target, CheckCircle, XCircle, FileText, Download } from 'lucide-react';
+import { ArrowLeft, TrendingUp, MessageSquare, Shield, Target, CheckCircle, XCircle, FileText, Download, HelpCircle } from 'lucide-react';
 import api from '../services/api';
 
 export default function SessionReport() {
@@ -19,6 +19,26 @@ export default function SessionReport() {
   if (!data) return <div className="empty-state"><h3>Session not found</h3></div>;
 
   const { session, score, transcripts, suggestions } = data;
+  const reportJson = (() => {
+    if (!score?.raw_ai_response) return {};
+    if (typeof score.raw_ai_response === 'string') {
+      try {
+        return JSON.parse(score.raw_ai_response);
+      } catch {
+        return {};
+      }
+    }
+    return score.raw_ai_response;
+  })();
+  const questionEvaluations = Array.isArray(reportJson.question_evaluations)
+    ? reportJson.question_evaluations
+    : [];
+  const incorrectAnswerCount = Number.isFinite(Number(reportJson.incorrect_answer_count))
+    ? Number(reportJson.incorrect_answer_count)
+    : questionEvaluations.filter(q => {
+      const verdict = String(q.verdict || '').toLowerCase().replace(/\s+/g, '_');
+      return ['incorrect', 'not_answered'].includes(verdict);
+    }).length;
 
   const getRecBanner = (rec) => {
     const styles = {
@@ -110,6 +130,48 @@ export default function SessionReport() {
         <div className="report-section">
           <h2><FileText size={18} /> AI Summary</h2>
           <div className="report-summary">{score.ai_summary}</div>
+        </div>
+      )}
+
+      {/* Question Evaluation */}
+      {questionEvaluations.length > 0 && (
+        <div className="report-section">
+          <h2><HelpCircle size={18} /> Question Evaluation</h2>
+          <div className="qa-summary-grid">
+            <div className="qa-summary-card">
+              <div className="qa-summary-value">{questionEvaluations.length}</div>
+              <div className="qa-summary-label">Questions Evaluated</div>
+            </div>
+            <div className="qa-summary-card danger">
+              <div className="qa-summary-value">{incorrectAnswerCount}</div>
+              <div className="qa-summary-label">Incorrect / Not Answered</div>
+            </div>
+          </div>
+          <div className="qa-evaluation-list">
+            {questionEvaluations.map((item, i) => {
+              const verdict = String(item.verdict || 'partial').toLowerCase().replace(/\s+/g, '_');
+              const verdictLabel = verdict.replace(/_/g, ' ');
+              return (
+                <div key={i} className="qa-evaluation-item">
+                  <div className="qa-evaluation-header">
+                    <div className="qa-question">Q{i + 1}. {item.question || 'Question not captured'}</div>
+                    <span className={`qa-verdict ${verdict}`}>{verdictLabel}</span>
+                  </div>
+                  <div className="qa-columns">
+                    <div>
+                      <h4>Answer Given</h4>
+                      <p>{item.candidate_answer || 'Not answered'}</p>
+                    </div>
+                    <div>
+                      <h4>Correct Answer</h4>
+                      <p>{item.correct_answer || 'No reference answer available.'}</p>
+                    </div>
+                  </div>
+                  {item.explanation && <div className="qa-explanation">{item.explanation}</div>}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
