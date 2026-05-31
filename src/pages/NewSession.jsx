@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mic, Briefcase, FileText, User } from 'lucide-react';
+import { Mic, Briefcase, FileText, User, Wrench } from 'lucide-react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
@@ -9,6 +9,7 @@ export default function NewSession() {
     job_role: '',
     candidate_name: '',
     job_description: '',
+    skills_text: '',
     resume_text: '',
   });
   const [loading, setLoading] = useState(false);
@@ -89,6 +90,21 @@ export default function NewSession() {
               value={form.job_description}
               onChange={handleChange}
               rows={4}
+            />
+          </div>
+
+          <div className="form-group">
+            <label>
+              <Wrench size={14} style={{ marginRight: 4 }} />
+              Target Skills (optional)
+            </label>
+            <textarea
+              name="skills_text"
+              className="form-control"
+              placeholder="Add required or focus skills, e.g. React, Node.js, PostgreSQL, system design..."
+              value={form.skills_text}
+              onChange={handleChange}
+              rows={3}
             />
           </div>
 

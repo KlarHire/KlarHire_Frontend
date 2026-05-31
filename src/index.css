@@ -778,6 +778,31 @@ textarea.form-control {
   box-shadow: 0 -1px 3px 0 rgba(60,64,67,0.1);
 }
 
+.live-prompt-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: min(520px, 42vw);
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--bg-primary);
+}
+
+.live-prompt-control input {
+  flex: 1;
+  min-width: 160px;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  background: transparent;
+  font: inherit;
+}
+
+.live-prompt-control input::placeholder {
+  color: var(--text-muted);
+}
+
 /* ─── Report Page ────────────────────────────────────────────── */
 .report-page {
   max-width: 900px;
@@ -1066,6 +1091,8 @@ textarea.form-control {
   .live-body { flex-direction: column; }
   .live-ai-panel { flex: none; height: 350px; }
   .live-transcript-panel { border-right: none; border-bottom: 1px solid var(--border); }
+  .live-controls { flex-wrap: wrap; }
+  .live-prompt-control { order: -1; width: 100%; min-width: 0; }
   .auth-card { padding: 32px 24px; border: none; box-shadow: none; }
   .scores-grid { grid-template-columns: repeat(2, 1fr); }
   .qa-columns { grid-template-columns: 1fr; }
