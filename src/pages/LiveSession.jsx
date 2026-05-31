@@ -317,6 +317,8 @@ export default function LiveSession() {
         const payload = {
           sessionId: id,
           jobRole: session.job_role,
+          jobDescription: session.job_description || '',
+          skillsText: session.skills_text || '',
           resumeText: session.resume_text || '',
           candidateName: session.candidate_name || 'Candidate',
         };
@@ -324,6 +326,8 @@ export default function LiveSession() {
           sessionId: id,
           jobRole: session.job_role,
           candidateName: session.candidate_name || 'Candidate',
+          jobDescriptionLength: (session.job_description || '').length,
+          skillsLength: (session.skills_text || '').length,
           resumeLength: (session.resume_text || '').length,
         });
         socket.emit('start-session', payload);
