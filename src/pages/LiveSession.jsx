@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { Mic, MicOff, Lightbulb, Square, Clock, Brain, Zap, ChevronRight, CheckCircle, Send } from 'lucide-react';
+import { Mic, MicOff, Lightbulb, Square, Clock, Brain, Zap, ChevronRight, CheckCircle } from 'lucide-react';
 import api from '../services/api';
 import log from '../utils/logger';
 import toast from 'react-hot-toast';
@@ -24,7 +24,6 @@ export default function LiveSession() {
   const [connected, setConnected] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showPauseConfirm, setShowPauseConfirm] = useState(false);
-  const [aiPrompt, setAiPrompt] = useState('');
 
   const socketRef = useRef(null);
   const mediaStreamRef = useRef(null);
@@ -318,8 +317,6 @@ export default function LiveSession() {
         const payload = {
           sessionId: id,
           jobRole: session.job_role,
-          jobDescription: session.job_description || '',
-          skillsText: session.skills_text || '',
           resumeText: session.resume_text || '',
           candidateName: session.candidate_name || 'Candidate',
         };
@@ -327,8 +324,6 @@ export default function LiveSession() {
           sessionId: id,
           jobRole: session.job_role,
           candidateName: session.candidate_name || 'Candidate',
-          jobDescriptionLength: (session.job_description || '').length,
-          skillsLength: (session.skills_text || '').length,
           resumeLength: (session.resume_text || '').length,
         });
         socket.emit('start-session', payload);
@@ -563,10 +558,8 @@ export default function LiveSession() {
 
   const requestSuggestion = () => {
     if (socketRef.current?.connected) {
-      const prompt = aiPrompt.trim();
-      log.ws('EMIT', 'request-suggestion', { socketId: socketRef.current.id, hasPrompt: !!prompt });
-      socketRef.current.emit('request-suggestion', { prompt });
-      setAiPrompt('');
+      log.ws('EMIT', 'request-suggestion', { socketId: socketRef.current.id });
+      socketRef.current.emit('request-suggestion');
     } else {
       log.warn('SOCKET', 'Cannot emit request-suggestion — socket not connected');
     }
@@ -789,25 +782,9 @@ export default function LiveSession() {
             <button className="btn btn-ghost" onClick={handlePauseSession}>
               <MicOff size={18} /> Pause
             </button>
-            <div className="live-prompt-control">
-              <Lightbulb size={18} />
-              <input
-                type="text"
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    requestSuggestion();
-                  }
-                }}
-                placeholder="Guide AI tips, e.g. ask about React performance"
-                aria-label="Prompt for AI question direction"
-              />
-              <button className="btn btn-secondary" onClick={requestSuggestion}>
-                <Send size={18} /> Get AI Tips
-              </button>
-            </div>
+            <button className="btn btn-secondary" onClick={requestSuggestion}>
+              <Lightbulb size={18} /> Get AI Tips
+            </button>
             <button className="btn btn-danger" onClick={handleEndSession}>
               <Square size={18} /> End & Report
             </button>
