@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, MessageSquare, Shield, Target, CheckCircle, XCircle, FileText, Download, HelpCircle } from 'lucide-react';
+import { ArrowLeft, TrendingUp, MessageSquare, Shield, Target, CheckCircle, XCircle, FileText, Download, HelpCircle, Wrench } from 'lucide-react';
 import api from '../services/api';
 
 export default function SessionReport() {
@@ -203,16 +203,26 @@ export default function SessionReport() {
         </div>
       )}
 
-      {/* Context (JD and Resume) */}
-      {(session.job_role || session.resume_text) && (
+      {/* Context (JD, Skills and Resume) */}
+      {(session.job_role || session.job_description || session.skills_text || session.resume_text) && (
         <div className="report-section">
           <h2><FileText size={18} /> Interview Context</h2>
           <div className="card" style={{ maxHeight: 300, overflowY: 'auto' }}>
-            {session.job_role && (
-              <div style={{ marginBottom: session.resume_text ? 20 : 0 }}>
+            {(session.job_role || session.job_description) && (
+              <div style={{ marginBottom: (session.skills_text || session.resume_text) ? 20 : 0 }}>
                 <h4 style={{ marginBottom: 8, fontSize: '1rem', color: 'var(--accent-primary)' }}>Job Description / Title</h4>
                 <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                  {session.job_role}
+                  {session.job_description || session.job_role}
+                </div>
+              </div>
+            )}
+            {session.skills_text && (
+              <div style={{ marginBottom: session.resume_text ? 20 : 0 }}>
+                <h4 style={{ marginBottom: 8, fontSize: '1rem', color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Wrench size={14} /> Target Skills
+                </h4>
+                <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.9rem', color: 'var(--text-secondary)', background: 'var(--success-bg)', padding: 12, borderRadius: 4 }}>
+                  {session.skills_text}
                 </div>
               </div>
             )}

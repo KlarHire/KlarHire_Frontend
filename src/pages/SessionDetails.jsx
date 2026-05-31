@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, User, Briefcase, FileText, CheckCircle, Radio, XCircle } from 'lucide-react';
+import { ArrowLeft, User, Briefcase, FileText, CheckCircle, Radio, XCircle, Wrench } from 'lucide-react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
@@ -108,6 +108,19 @@ export default function SessionDetails() {
           </div>
         ) : (
           <div style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>No job description provided for this session.</div>
+        )}
+      </div>
+
+      <div className="card" style={{ marginBottom: 24 }}>
+        <h2 style={{ fontSize: '1.2rem', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Wrench size={20} color="var(--success)" /> Target Skills
+        </h2>
+        {session.skills_text ? (
+          <div style={{ background: 'var(--bg-secondary)', padding: 16, borderRadius: 8, fontSize: '0.95rem', whiteSpace: 'pre-wrap', color: 'var(--text-secondary)', maxHeight: 220, overflowY: 'auto' }}>
+            {session.skills_text}
+          </div>
+        ) : (
+          <div style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>No target skills provided for this session.</div>
         )}
       </div>
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { History, Clock } from 'lucide-react';
+import { History, Clock, Wrench } from 'lucide-react';
 import api from '../services/api';
 
 export default function SessionHistory() {
@@ -16,6 +16,11 @@ export default function SessionHistory() {
   }, []);
 
   const formatDate = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  const formatSkillsPreview = (skills) => {
+    if (!skills) return '';
+    return skills.replace(/\s+/g, ' ').trim();
+  };
 
   const getBadge = (status) => {
     const map = { live: 'badge-live', completed: 'badge-completed', setup: 'badge-setup' };
@@ -71,6 +76,11 @@ export default function SessionHistory() {
                   </span>
                   {session.duration_seconds > 0 && <span>{Math.round(session.duration_seconds / 60)} min</span>}
                 </div>
+                {session.skills_text && (
+                  <div className="session-skills">
+                    <Wrench size={12} /> {formatSkillsPreview(session.skills_text)}
+                  </div>
+                )}
               </div>
               <div className="session-actions">
                 {getRecommendationBadge(session.hiring_recommendation)}

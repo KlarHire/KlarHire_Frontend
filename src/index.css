@@ -481,6 +481,19 @@ textarea.form-control {
   color: var(--text-secondary);
 }
 
+.session-card .session-skills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  max-width: 560px;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .session-card .session-actions {
   display: flex;
   gap: 12px;

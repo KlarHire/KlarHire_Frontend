@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { PlusCircle, Clock, CheckCircle, BarChart3, Radio } from 'lucide-react';
+import { PlusCircle, Clock, CheckCircle, BarChart3, Radio, Wrench } from 'lucide-react';
 import api from '../services/api';
 
 export default function Dashboard() {
@@ -22,6 +22,11 @@ export default function Dashboard() {
     : '—';
 
   const formatDate = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  const formatSkillsPreview = (skills) => {
+    if (!skills) return '';
+    return skills.replace(/\s+/g, ' ').trim();
+  };
 
   const getBadge = (status) => {
     const map = { live: 'badge-live', completed: 'badge-completed', setup: 'badge-setup' };
@@ -121,6 +126,11 @@ export default function Dashboard() {
                   <span>{formatDate(session.created_at)}</span>
                   {session.duration_seconds > 0 && <span>{Math.round(session.duration_seconds / 60)} min</span>}
                 </div>
+                {session.skills_text && (
+                  <div className="session-skills">
+                    <Wrench size={12} /> {formatSkillsPreview(session.skills_text)}
+                  </div>
+                )}
               </div>
               <div className="session-actions">
                 {getRecommendationBadge(session.hiring_recommendation)}
