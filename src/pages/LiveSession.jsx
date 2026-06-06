@@ -32,6 +32,9 @@ export default function LiveSession() {
   const timerRef = useRef(null);
   const partialIntTimerRef = useRef(null);
   const partialCandTimerRef = useRef(null);
+  const recorderRotationTimerRef = useRef(null);
+  const recorderRotationPendingRef = useRef(false);
+  const captureActiveRef = useRef(false);
 
   // ── Track audio chunk counts for logging ──────────────────────
   const audioChunkCountRef = useRef({ interviewer: 0, candidate: 0 });
@@ -345,19 +348,18 @@ export default function LiveSession() {
       // Reset audio chunk counts
       audioChunkCountRef.current = { interviewer: 0, candidate: 0 };
 
-      // Interviewer Recorder (micStream)
-      let recorderInt = null;
-      if (micAudioTracks.length > 0) {
-        recorderInt = new MediaRecorder(new MediaStream([micAudioTracks[0]]), {
+      const createRecorder = (track, role) => {
+        if (!track || track.readyState !== 'live') return null;
+
+        const recorder = new MediaRecorder(new MediaStream([track]), {
           mimeType: 'audio/webm;codecs=opus',
         });
-        recorderInt.ondataavailable = (event) => {
-          audioChunkCountRef.current.interviewer++;
-          const chunkNum = audioChunkCountRef.current.interviewer;
-          // Log every 5th chunk to reduce noise
+        recorder.ondataavailable = (event) => {
+          audioChunkCountRef.current[role]++;
+          const chunkNum = audioChunkCountRef.current[role];
           if (chunkNum <= 3 || chunkNum % 5 === 0) {
             log.ws('EMIT', 'audio-chunk', {
-              role: 'interviewer',
+              role,
               chunkNum,
               bytes: event.data.size,
               socketConnected: !!socketRef.current?.connected,
@@ -365,53 +367,79 @@ export default function LiveSession() {
           }
           if (event.data.size > 0 && socketRef.current?.connected) {
             event.data.arrayBuffer().then(buffer => {
-              socketRef.current.emit('audio-chunk', { role: 'interviewer', audio: buffer });
+              socketRef.current?.emit('audio-chunk', { role, audio: buffer });
             });
           }
         };
-        recorderInt.onerror = (err) => {
-          log.error('CAPTURE', 'MediaRecorder error (interviewer)', { error: err.error?.message || String(err) });
+        recorder.onerror = (err) => {
+          log.error('CAPTURE', `MediaRecorder error (${role})`, {
+            error: err.error?.message || String(err),
+          });
         };
-        recorderInt.onstart = () => log.info('CAPTURE', 'MediaRecorder started (interviewer)', { timeslice: '2000ms' });
-        recorderInt.onstop = () => log.info('CAPTURE', 'MediaRecorder stopped (interviewer)', { totalChunks: audioChunkCountRef.current.interviewer });
-        recorderInt.start(2000);
-      }
-
-      // Candidate Recorder (displayStream)
-      let recorderCand = null;
-      if (displayAudioTracks.length > 0) {
-        recorderCand = new MediaRecorder(new MediaStream([displayAudioTracks[0]]), {
-          mimeType: 'audio/webm;codecs=opus',
+        recorder.onstart = () => log.info('CAPTURE', `MediaRecorder started (${role})`, { timeslice: '2000ms' });
+        recorder.onstop = () => log.info('CAPTURE', `MediaRecorder stopped (${role})`, {
+          totalChunks: audioChunkCountRef.current[role],
         });
-        recorderCand.ondataavailable = (event) => {
-          audioChunkCountRef.current.candidate++;
-          const chunkNum = audioChunkCountRef.current.candidate;
-          if (chunkNum <= 3 || chunkNum % 5 === 0) {
-            log.ws('EMIT', 'audio-chunk', {
-              role: 'candidate',
-              chunkNum,
-              bytes: event.data.size,
-              socketConnected: !!socketRef.current?.connected,
-            });
-          }
-          if (event.data.size > 0 && socketRef.current?.connected) {
-            event.data.arrayBuffer().then(buffer => {
-              socketRef.current.emit('audio-chunk', { role: 'candidate', audio: buffer });
-            });
-          }
-        };
-        recorderCand.onerror = (err) => {
-          log.error('CAPTURE', 'MediaRecorder error (candidate)', { error: err.error?.message || String(err) });
-        };
-        recorderCand.onstart = () => log.info('CAPTURE', 'MediaRecorder started (candidate)', { timeslice: '2000ms' });
-        recorderCand.onstop = () => log.info('CAPTURE', 'MediaRecorder stopped (candidate)', { totalChunks: audioChunkCountRef.current.candidate });
-        recorderCand.start(2000);
-      }
-
-      mediaRecorderRef.current = {
-        recorderInt,
-        recorderCand
+        recorder.start(2000);
+        return recorder;
       };
+
+      const startRecorders = () => {
+        mediaRecorderRef.current = {
+          recorderInt: createRecorder(micAudioTracks[0], 'interviewer'),
+          recorderCand: createRecorder(displayAudioTracks[0], 'candidate'),
+        };
+        return mediaRecorderRef.current;
+      };
+
+      const stopRecorderAndDrain = (recorder) => new Promise(resolve => {
+        if (!recorder || recorder.state === 'inactive') {
+          resolve();
+          return;
+        }
+        recorder.addEventListener('stop', resolve, { once: true });
+        recorder.stop();
+      });
+
+      const rotateRecorders = async () => {
+        if (
+          !captureActiveRef.current ||
+          recorderRotationPendingRef.current ||
+          !socketRef.current?.connected
+        ) return;
+        recorderRotationPendingRef.current = true;
+        log.info('CAPTURE', 'Rotating audio recorders before Google STT limit');
+
+        try {
+          const current = mediaRecorderRef.current || {};
+          await Promise.all([
+            stopRecorderAndDrain(current.recorderInt),
+            stopRecorderAndDrain(current.recorderCand),
+          ]);
+          await new Promise(resolve => setTimeout(resolve, 100));
+
+          if (!captureActiveRef.current) return;
+
+          await new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error('STT rotation acknowledgement timed out')), 10000);
+            socketRef.current.emit('rotate-stt-streams', (response) => {
+              clearTimeout(timeout);
+              if (response?.ok) resolve();
+              else reject(new Error(response?.message || 'STT rotation failed'));
+            });
+          });
+
+          if (captureActiveRef.current) startRecorders();
+          log.info('CAPTURE', 'Audio recorders rotated successfully');
+        } catch (err) {
+          log.error('CAPTURE', 'Audio recorder rotation failed', { error: err.message });
+          toast.error('Audio stream refresh failed. Please pause and resume listening.');
+        } finally {
+          recorderRotationPendingRef.current = false;
+        }
+      };
+
+      const initialRecorders = startRecorders();
 
       // Handle stream ending (user stops sharing tab)
       if (displayAudioTracks.length > 0) {
@@ -422,16 +450,18 @@ export default function LiveSession() {
         };
       }
 
+      captureActiveRef.current = true;
       setIsCapturing(true);
       log.info('CAPTURE', '✅ Audio capture started successfully', {
-        hasMic: !!recorderInt,
-        hasTab: !!recorderCand,
+        hasMic: !!initialRecorders.recorderInt,
+        hasTab: !!initialRecorders.recorderCand,
       });
 
       // Start timer
       timerRef.current = setInterval(() => {
         setElapsedSeconds(prev => prev + 1);
       }, 1000);
+      recorderRotationTimerRef.current = setInterval(rotateRecorders, 210000);
 
     } catch (err) {
       log.error('CAPTURE', 'Failed to start audio capture', {
@@ -448,6 +478,7 @@ export default function LiveSession() {
   };
 
   const stopCapture = () => {
+    captureActiveRef.current = false;
     log.info('CAPTURE', '⏹️ Stopping audio capture', {
       totalChunks: { ...audioChunkCountRef.current },
       elapsedSeconds,
@@ -486,6 +517,8 @@ export default function LiveSession() {
     }
     setIsCapturing(false);
     clearInterval(timerRef.current);
+    clearInterval(recorderRotationTimerRef.current);
+    recorderRotationPendingRef.current = false;
   };
 
   const handlePauseSession = () => {
