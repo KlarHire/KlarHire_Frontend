@@ -8,6 +8,59 @@ import toast from 'react-hot-toast';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://klarhire.com';
 
+const SUGGESTION_CATEGORIES = [
+  { key: 'follow_up', label: 'Follow up', className: 'follow-up' },
+  { key: 'deep_dive_follow_up', label: 'Deep dive follow up', className: 'deep-dive' },
+  { key: 'jd_competency', label: 'JD / competency', className: 'jd-competency' },
+  { key: 'jd_resume_conversation', label: 'JD + resume + conversation', className: 'combined-context' },
+];
+
+const getSuggestionCategories = (suggestion = {}) => {
+  if (suggestion.question_categories) return suggestion.question_categories;
+
+  return {
+    follow_up: suggestion.easy_questions || (suggestion.easy_question ? [suggestion.easy_question] : suggestion.follow_ups || []),
+    deep_dive_follow_up: suggestion.hard_questions || (suggestion.hard_question ? [suggestion.hard_question] : suggestion.deep_dive || []),
+    jd_competency: [],
+    jd_resume_conversation: suggestion.tricky ? [{ question: suggestion.tricky }] : [],
+  };
+};
+
+const SuggestionCategoryList = ({ suggestion }) => {
+  const categories = getSuggestionCategories(suggestion);
+
+  return SUGGESTION_CATEGORIES.map(category => {
+    const categoryValue = categories[category.key];
+    const questions = (Array.isArray(categoryValue) ? categoryValue : categoryValue ? [categoryValue] : [])
+      .filter(item => typeof item === 'string' ? item.trim() : item?.question);
+    if (questions.length === 0) return null;
+
+    return (
+      <div key={category.key} className="follow-up-section" style={{ marginTop: 12 }}>
+        <h5 className={`suggestion-category-title ${category.className}`}>{category.label}</h5>
+        {questions.map((item, index) => {
+          const question = typeof item === 'string' ? item : item.question;
+          const hint = typeof item === 'string' ? '' : item.hint;
+          return (
+            <div key={`${category.key}-${index}`} className={`follow-up-item ${category.className}`}>
+              <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+                <ChevronRight size={14} style={{ flexShrink: 0, marginTop: 4 }} />
+                <span style={{ fontWeight: 500 }}>{question}</span>
+              </div>
+              {hint && (
+                <details style={{ marginTop: 6, paddingLeft: 22, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <summary style={{ cursor: 'pointer', outline: 'none' }}>Hint</summary>
+                  <div style={{ marginTop: 4, padding: 8, background: 'var(--bg-secondary)', borderRadius: 4 }}>{hint}</div>
+                </details>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  });
+};
+
 export default function LiveSession() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -233,10 +286,7 @@ export default function LiveSession() {
       setIsThinking(false);
       log.ws('RECV', 'ai-suggestion', {
         type: data.type,
-        hasEasyQ: !!data.easy_question,
-        hasHardQ: !!data.hard_question,
-        easyCount: data.easy_questions?.length || 0,
-        hardCount: data.hard_questions?.length || 0,
+        categoryCount: Object.keys(data.question_categories || {}).length,
         score: data.live_score || data.score || 'n/a',
         linesUsed: data.transcriptLinesUsed,
       });
@@ -678,64 +728,8 @@ export default function LiveSession() {
             {/* Follow-up suggestions block */}
             {followUps && (
               <div className="ai-follow-ups" style={{ animation: 'slideIn 0.3s ease' }}>
-                <h4>🎯 Follow-up Questions</h4>
-                
-                {followUps.easy_questions && followUps.easy_questions.length > 0 && (
-                  <div className="follow-up-section" style={{ marginTop: 12 }}>
-                    <h5 style={{ color: 'var(--success)', marginBottom: 8, fontSize: '0.85rem' }}>🟢 Easy Questions</h5>
-                    {followUps.easy_questions.map((q, i) => (
-                      <div key={`easy-${i}`} className="follow-up-item" style={{ flexDirection: 'column', alignItems: 'flex-start', paddingBottom: 8 }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-                          <ChevronRight size={14} style={{ flexShrink: 0, marginTop: 4 }} /> 
-                          <span style={{ fontWeight: 500 }}>{q.question}</span>
-                        </div>
-                        {q.hint && (
-                          <details style={{ marginTop: 6, paddingLeft: 22, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                            <summary style={{ cursor: 'pointer', outline: 'none' }}>💡 Hint</summary>
-                            <div style={{ marginTop: 4, padding: '8px', background: 'var(--bg-secondary)', borderRadius: '4px' }}>{q.hint}</div>
-                          </details>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {followUps.hard_questions && followUps.hard_questions.length > 0 && (
-                  <div className="follow-up-section" style={{ marginTop: 16 }}>
-                    <h5 style={{ color: 'var(--danger)', marginBottom: 8, fontSize: '0.85rem' }}>🔴 Hard Questions</h5>
-                    {followUps.hard_questions.map((q, i) => (
-                      <div key={`hard-${i}`} className="follow-up-item deep-dive" style={{ flexDirection: 'column', alignItems: 'flex-start', paddingBottom: 8 }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-                          <ChevronRight size={14} style={{ flexShrink: 0, marginTop: 4 }} /> 
-                          <span style={{ fontWeight: 500 }}>{q.question}</span>
-                        </div>
-                        {q.hint && (
-                          <details style={{ marginTop: 6, paddingLeft: 22, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                            <summary style={{ cursor: 'pointer', outline: 'none' }}>💡 Hint</summary>
-                            <div style={{ marginTop: 4, padding: '8px', background: 'var(--bg-secondary)', borderRadius: '4px' }}>{q.hint}</div>
-                          </details>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Fallback for older sessions */}
-                {!followUps.easy_questions && followUps.follow_ups?.map((q, i) => (
-                  <div key={i} className="follow-up-item">
-                    <ChevronRight size={14} style={{ flexShrink: 0 }} /> {q}
-                  </div>
-                ))}
-                {!followUps.hard_questions && followUps.deep_dive?.map((q, i) => (
-                  <div key={`deep-${i}`} className="follow-up-item deep-dive">
-                    <ChevronRight size={14} style={{ flexShrink: 0 }} /> {q}
-                  </div>
-                ))}
-                {followUps.tricky && (
-                  <div className="follow-up-item tricky">
-                    <ChevronRight size={14} style={{ flexShrink: 0 }} /> {followUps.tricky}
-                  </div>
-                )}
+                <h4>Suggested Questions</h4>
+                <SuggestionCategoryList suggestion={followUps} />
                 {followUps.assessment && (
                   <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 12 }}>
                     {followUps.assessment}
@@ -747,34 +741,10 @@ export default function LiveSession() {
             {/* Live suggestion cards */}
             {suggestions.map((s, idx) => (
               <div key={idx} className={`ai-suggestion-card ${idx === 0 ? 'latest' : ''}`}>
-                {s.easy_question && (
-                  <div className="suggestion-question" style={{ marginBottom: 16 }}>
-                    <div style={{ color: 'var(--success)', fontSize: '0.75rem', fontWeight: 600, letterSpacing: '0.05em', marginBottom: 6 }}>🟢 EASY</div>
-                    <div style={{ fontWeight: 500 }}>💡 {s.easy_question.question}</div>
-                    {s.easy_question.hint && (
-                      <details style={{ marginTop: 8, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        <summary style={{ cursor: 'pointer', outline: 'none' }}>💡 Hint</summary>
-                        <div style={{ marginTop: 4, padding: '8px', background: 'var(--bg-secondary)', borderRadius: '4px' }}>{s.easy_question.hint}</div>
-                      </details>
-                    )}
-                  </div>
-                )}
-
-                {s.hard_question && (
-                  <div className="suggestion-question" style={{ marginBottom: 12 }}>
-                    <div style={{ color: 'var(--danger)', fontSize: '0.75rem', fontWeight: 600, letterSpacing: '0.05em', marginBottom: 6 }}>🔴 HARD</div>
-                    <div style={{ fontWeight: 500 }}>💡 {s.hard_question.question}</div>
-                    {s.hard_question.hint && (
-                      <details style={{ marginTop: 8, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        <summary style={{ cursor: 'pointer', outline: 'none' }}>💡 Hint</summary>
-                        <div style={{ marginTop: 4, padding: '8px', background: 'var(--bg-secondary)', borderRadius: '4px' }}>{s.hard_question.hint}</div>
-                      </details>
-                    )}
-                  </div>
-                )}
+                <SuggestionCategoryList suggestion={s} />
 
                 {/* Backward compatibility */}
-                {s.question && !s.easy_question && !s.hard_question && (
+                {s.question && !s.easy_question && !s.hard_question && !s.question_categories && (
                   <div className="suggestion-question">
                     💡 {s.question}
                   </div>

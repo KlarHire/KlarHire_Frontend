@@ -760,7 +760,8 @@ textarea.form-control {
   margin-bottom: 16px;
 }
 
-.ai-follow-ups .follow-up-item {
+.ai-follow-ups .follow-up-item,
+.ai-suggestion-card .follow-up-item {
   padding: 12px;
   margin-bottom: 8px;
   background: var(--info-bg);
@@ -770,14 +771,60 @@ textarea.form-control {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  flex-direction: column;
 }
 
-.ai-follow-ups .follow-up-item.deep-dive {
+.ai-follow-ups .follow-up-item.deep-dive,
+.ai-suggestion-card .follow-up-item.deep-dive {
   background: var(--warning-bg);
 }
 
-.ai-follow-ups .follow-up-item.tricky {
+.ai-follow-ups .follow-up-item.jd-competency,
+.ai-suggestion-card .follow-up-item.jd-competency {
+  background: var(--success-bg);
+}
+
+.ai-follow-ups .follow-up-item.combined-context,
+.ai-suggestion-card .follow-up-item.combined-context {
   background: var(--danger-bg);
+}
+
+.suggestion-category-title {
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.suggestion-category-title.follow-up {
+  color: var(--accent-primary);
+}
+
+.suggestion-category-title.deep-dive {
+  color: var(--warning);
+}
+
+.suggestion-category-title.jd-competency {
+  color: var(--success);
+}
+
+.suggestion-category-title.combined-context {
+  color: var(--danger);
+}
+
+.interview-question-list {
+  counter-reset: interview-question;
+  list-style: none;
+}
+
+.interview-question-list li {
+  counter-increment: interview-question;
+}
+
+.interview-question-list li::before {
+  content: "Q" counter(interview-question) ".";
+  color: var(--accent-primary);
+  font-weight: 600;
+  flex-shrink: 0;
 }
 
 .live-controls {

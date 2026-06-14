@@ -33,6 +33,18 @@ export default function SessionReport() {
   const questionEvaluations = Array.isArray(reportJson.question_evaluations)
     ? reportJson.question_evaluations
     : [];
+  const transcriptQuestions = (transcripts || [])
+    .filter(item => String(item.speaker || '').toLowerCase() === 'interviewer')
+    .map(item => String(item.text || '').trim())
+    .filter(text => text && (
+      text.includes('?')
+      || /^(what|why|how|when|where|which|who|can|could|would|do|does|did|is|are|have|has|tell me|walk me|describe|explain)\b/i.test(text)
+    ));
+  const askedQuestions = [...questionEvaluations.map(item => item.question), ...transcriptQuestions]
+    .filter(Boolean)
+    .filter((question, index, all) => (
+      all.findIndex(item => String(item).trim().toLowerCase() === String(question).trim().toLowerCase()) === index
+    ));
   const incorrectAnswerCount = Number.isFinite(Number(reportJson.incorrect_answer_count))
     ? Number(reportJson.incorrect_answer_count)
     : questionEvaluations.filter(q => {
@@ -130,6 +142,18 @@ export default function SessionReport() {
         <div className="report-section">
           <h2><FileText size={18} /> AI Summary</h2>
           <div className="report-summary">{score.ai_summary}</div>
+        </div>
+      )}
+
+      {/* Questions Asked */}
+      {askedQuestions.length > 0 && (
+        <div className="report-section">
+          <h2><HelpCircle size={18} /> Interview Questions Asked ({askedQuestions.length})</h2>
+          <ol className="report-list interview-question-list">
+            {askedQuestions.map((question, index) => (
+              <li key={index}>{String(question)}</li>
+            ))}
+          </ol>
         </div>
       )}
 
