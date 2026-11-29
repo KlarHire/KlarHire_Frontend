@@ -30,7 +30,7 @@ export default function Login() {
     <div className="auth-page">
       <div className="auth-card">
         <h1>Welcome back</h1>
-        <p className="subtitle">Sign in to your KlarHire account</p>
+        <p className="subtitle">Sign in to your TalentCourt account</p>
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">

@@ -6,7 +6,7 @@ import api from '../services/api';
 import log from '../utils/logger';
 import toast from 'react-hot-toast';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://klarhire.com';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://talentcourt.co.uk';
 
 const SUGGESTION_CATEGORIES = [
   { key: 'follow_up', label: 'Follow up', className: 'follow-up' },

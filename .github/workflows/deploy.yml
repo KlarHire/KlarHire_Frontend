@@ -1,4 +1,4 @@
-name: Deploy KlarHire UI
+name: Deploy TalentCourt UI
 
 on:
   push:

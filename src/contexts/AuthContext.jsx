@@ -10,12 +10,12 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('klarhire_token');
+    const token = localStorage.getItem('talentcourt_token');
     if (token) {
       api.get('/auth/profile')
         .then(res => setUser(res.data.user))
         .catch(() => {
-          localStorage.removeItem('klarhire_token');
+          localStorage.removeItem('talentcourt_token');
           setUser(null);
         })
         .finally(() => setLoading(false));
@@ -25,12 +25,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = (token, userData) => {
-    localStorage.setItem('klarhire_token', token);
+    localStorage.setItem('talentcourt_token', token);
     setUser(userData);
   };
 
   const logout = () => {
-    localStorage.removeItem('klarhire_token');
+    localStorage.removeItem('talentcourt_token');
     setUser(null);
   };
 

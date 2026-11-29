@@ -3,13 +3,13 @@ import axios from 'axios';
 const ts = () => new Date().toISOString();
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'https://klarhire.com/api',
+  baseURL: import.meta.env.VITE_API_URL || 'https://talentcourt.co.uk/api',
   timeout: 30000,
 });
 
 // ── Request interceptor with timing ──────────────────────────────
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('klarhire_token');
+  const token = localStorage.getItem('talentcourt_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -37,7 +37,7 @@ api.interceptors.response.use(
     );
     if (err.response?.status === 401) {
       console.warn(`[${ts()}] [UI-API] 🔒 Unauthorized — clearing token and redirecting to /login`);
-      localStorage.removeItem('klarhire_token');
+      localStorage.removeItem('talentcourt_token');
       window.location.href = '/login';
     }
     return Promise.reject(err);

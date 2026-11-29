@@ -75,7 +75,7 @@ export default function SessionReport() {
       const safeName = (session.candidate_name || 'Candidate').replace(/[^a-zA-Z0-9]/g, '_');
       const safeRole = (session.job_role || 'Role').replace(/[^a-zA-Z0-9]/g, '_');
       
-      document.title = `KlarHire_Report_${safeName}_${safeRole}_${dateStr}`;
+      document.title = `TalentCourt_Report_${safeName}_${safeRole}_${dateStr}`;
       window.print();
       
       // Give the browser dialogue a moment to catch the title before reverting

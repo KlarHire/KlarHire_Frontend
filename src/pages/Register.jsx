@@ -31,7 +31,7 @@ export default function Register() {
     <div className="auth-page">
       <div className="auth-card">
         <h1>Get started</h1>
-        <p className="subtitle">Create your KlarHire interviewer account</p>
+        <p className="subtitle">Create your TalentCourt interviewer account</p>
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">

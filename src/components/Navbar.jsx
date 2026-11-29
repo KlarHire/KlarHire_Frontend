@@ -10,7 +10,7 @@ export default function Navbar() {
     <nav className="navbar">
       <Link to="/" className="navbar-brand">
         <div className="logo-icon">🎯</div>
-        KlarHire
+        TalentCourt
       </Link>
 
       <div className="navbar-nav">
